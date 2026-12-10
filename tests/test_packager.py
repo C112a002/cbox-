@@ -122,6 +122,16 @@ class TestAndroidProject(TempDirTestCase):
         self.assertTrue((root / "gradle" / "wrapper" / "gradle-wrapper.properties").is_file())
         # 網站檔案有放進 assets/www
         self.assertTrue((root / "app" / "src" / "main" / "assets" / "www" / "index.html").is_file())
+        # 啟動器圖示：AndroidManifest 參照它們，缺了 AAPT 會連結失敗。
+        import struct as _struct
+        for density, size in packager.LAUNCHER_ICON_DENSITIES.items():
+            for name in ("ic_launcher.png", "ic_launcher_round.png"):
+                icon = root / "app" / "src" / "main" / "res" / f"mipmap-{density}" / name
+                self.assertTrue(icon.is_file(), str(icon))
+                data = icon.read_bytes()
+                self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"), name)
+                w, h = _struct.unpack(">II", data[16:24])
+                self.assertEqual((w, h), (size, size))
 
 
 class TestIosProject(TempDirTestCase):
@@ -154,6 +164,9 @@ class TestIosProject(TempDirTestCase):
         #（CI 曾報 "Failed to load project ... for an unknown reason"，exit 74）。
         self.assertIn("rootObject = 222222222222222222222222", pbx)
         self.assertNotIn("rootObject = 111111111111111111111111", pbx)
+        # SDKROOT 必須是 iphoneos，否則 xcodebuild 只提供 macOS 目的地，
+        # "-destination generic/platform=iOS" 會找不到目的地（exit 70）。
+        self.assertIn("SDKROOT = iphoneos;", pbx)
         # 不可參照不存在的 AccentColor 資源，否則 asset catalog 編譯可能失敗。
         self.assertNotIn("AccentColor", pbx)
         # 共用 Scheme：xcodebuild -scheme 需要它，否則 archive 會立刻失敗。

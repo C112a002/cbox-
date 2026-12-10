@@ -24,12 +24,14 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from pathlib import Path
 
 __version__ = "1.0.0"
@@ -428,6 +430,97 @@ def _app_name_safe(app_name: str) -> str:
     return safe or "CboxApp"
 
 
+# ---------------------------------------------------------------------------
+# Android 啟動器圖示：純標準函式庫產生的 PNG 佔位圖示
+# ---------------------------------------------------------------------------
+# AndroidManifest 參照 @mipmap/ic_launcher 與 @mipmap/ic_launcher_round，
+# 若 res/ 下沒有這些檔案，AAPT 連結資源會失敗（CI 曾報
+# "AAPT: error: resource mipmap/ic_launcher ... not found"）。
+# 這裡用 zlib + struct 直接寫 PNG，不依賴 Pillow 等外部套件。
+LAUNCHER_ICON_DENSITIES = {
+    "mdpi": 48,
+    "hdpi": 72,
+    "xhdpi": 96,
+    "xxhdpi": 144,
+    "xxxhdpi": 192,
+}
+_LAUNCHER_BLUE = (47, 111, 237, 255)
+_LAUNCHER_WHITE = (255, 255, 255, 255)
+_LAUNCHER_CLEAR = (0, 0, 0, 0)
+
+
+def _write_png(path: Path, size: int, draw) -> None:
+    """寫一張 RGBA PNG；draw(x, y) 回傳 (r, g, b, a)。"""
+    raw = bytearray()
+    for y in range(size):
+        raw.append(0)  # 每列 filter：None
+        for x in range(size):
+            raw.extend(draw(x, y))
+
+    def _chunk(kind: bytes, data: bytes) -> bytes:
+        out = struct.pack(">I", len(data)) + kind + data
+        return out + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    ihdr = struct.pack(">IIBBBBB", size, size, 8, 6, 0, 0, 0)
+    png = (
+        b"\x89PNG\r\n\x1a\n"
+        + _chunk(b"IHDR", ihdr)
+        + _chunk(b"IDAT", zlib.compress(bytes(raw)))
+        + _chunk(b"IEND", b"")
+    )
+    path.write_bytes(png)
+
+
+def _generate_launcher_icons(res_dir: Path) -> None:
+    """在 res/mipmap-<密度>/ 產生 ic_launcher 與 ic_launcher_round。
+
+    藍底圓角方塊／圓形、中央白色圓點的佔位圖示；使用者可自行替換圖片。
+    """
+    cx = cy = None  # 由 draw 閉包按 size 計算
+
+    def _launcher_draw(size: int):
+        r = size * 0.22  # 圓角半徑
+        c = size * 0.5
+        dot = size * 0.17
+
+        def draw(x: int, y: int):
+            # 圓角矩形內為藍底，否則透明
+            inside = (
+                (r <= x < size - r and 0 <= y < size)
+                or (r <= y < size - r and 0 <= x < size)
+                or (x - r) ** 2 + (y - r) ** 2 <= r**2
+                or (x - (size - r)) ** 2 + (y - r) ** 2 <= r**2
+                or (x - r) ** 2 + (y - (size - r)) ** 2 <= r**2
+                or (x - (size - r)) ** 2 + (y - (size - r)) ** 2 <= r**2
+            )
+            if not inside:
+                return _LAUNCHER_CLEAR
+            if (x - c) ** 2 + (y - c) ** 2 <= dot**2:
+                return _LAUNCHER_WHITE
+            return _LAUNCHER_BLUE
+
+        return draw
+
+    def _round_draw(size: int):
+        c = size * 0.5
+        dot = size * 0.17
+
+        def draw(x: int, y: int):
+            if (x - c) ** 2 + (y - c) ** 2 > (size * 0.5) ** 2:
+                return _LAUNCHER_CLEAR
+            if (x - c) ** 2 + (y - c) ** 2 <= dot**2:
+                return _LAUNCHER_WHITE
+            return _LAUNCHER_BLUE
+
+        return draw
+
+    for density, size in LAUNCHER_ICON_DENSITIES.items():
+        d = res_dir / f"mipmap-{density}"
+        d.mkdir(parents=True, exist_ok=True)
+        _write_png(d / "ic_launcher.png", size, _launcher_draw(size))
+        _write_png(d / "ic_launcher_round.png", size, _round_draw(size))
+
+
 def generate_android_project(
     project_root: Path,
     www_dir: Path,
@@ -449,7 +542,8 @@ def generate_android_project(
 
     java_dir.mkdir(parents=True, exist_ok=True)
     (res_dir / "values").mkdir(parents=True, exist_ok=True)
-    (res_dir / "mipmap-hdpi").mkdir(parents=True, exist_ok=True)
+    # 啟動器圖示：AndroidManifest 參照它們，缺了 AAPT 會連結失敗。
+    _generate_launcher_icons(res_dir)
     assets_www.mkdir(parents=True, exist_ok=True)
 
     # 匯入的網站
@@ -1050,6 +1144,7 @@ def build_pbxproj(*, app_name: str, product_name: str, bundle_id: str) -> str:
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				INFOPLIST_FILE = {product_name}/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1073,6 +1168,7 @@ def build_pbxproj(*, app_name: str, product_name: str, bundle_id: str) -> str:
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				INFOPLIST_FILE = {product_name}/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1090,6 +1186,7 @@ def build_pbxproj(*, app_name: str, product_name: str, bundle_id: str) -> str:
 				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = {product_name}/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
@@ -1107,6 +1204,7 @@ def build_pbxproj(*, app_name: str, product_name: str, bundle_id: str) -> str:
 				CODE_SIGN_STYLE = Automatic;
 				INFOPLIST_FILE = {product_name}/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
