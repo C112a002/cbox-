@@ -150,6 +150,12 @@ class TestIosProject(TempDirTestCase):
         pbx = (root / "Hello_Cbox.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
         self.assertIn("com.cbox.hello", pbx)
         self.assertIn("ViewController.swift", pbx)
+        # rootObject 必須指向 PBXProject（2222…），否則 Xcode 無法讀取專案
+        #（CI 曾報 "Failed to load project ... for an unknown reason"，exit 74）。
+        self.assertIn("rootObject = 222222222222222222222222", pbx)
+        self.assertNotIn("rootObject = 111111111111111111111111", pbx)
+        # 不可參照不存在的 AccentColor 資源，否則 asset catalog 編譯可能失敗。
+        self.assertNotIn("AccentColor", pbx)
         # 共用 Scheme：xcodebuild -scheme 需要它，否則 archive 會立刻失敗。
         scheme = root / "Hello_Cbox.xcodeproj" / "xcshareddata" / "xcschemes" / "Hello_Cbox.xcscheme"
         self.assertTrue(scheme.is_file())
@@ -214,6 +220,8 @@ class TestPackEndToEnd(TempDirTestCase):
         self.assertTrue((proj / "ios" / "Hello_Cbox.xcodeproj" / "project.pbxproj").is_file())
         self.assertTrue((proj / "scripts" / "build-apk.sh").is_file())
         self.assertTrue((proj / "scripts" / "build-ipa.sh").is_file())
+        # build-apk.sh 在缺 gradlew 時會呼叫它，沒複製進來編譯會失敗。
+        self.assertTrue((proj / "scripts" / "download-gradle-wrapper.sh").is_file())
 
     def test_pack_invalid_package_id(self):
         import argparse

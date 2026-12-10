@@ -1043,7 +1043,6 @@ def build_pbxproj(*, app_name: str, product_name: str, bundle_id: str) -> str:
 			buildSettings = {{
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -1067,7 +1066,6 @@ def build_pbxproj(*, app_name: str, product_name: str, bundle_id: str) -> str:
 			buildSettings = {{
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ENABLE_MODULES = YES;
 				CURRENT_PROJECT_VERSION = 1;
@@ -1143,7 +1141,7 @@ def build_pbxproj(*, app_name: str, product_name: str, bundle_id: str) -> str:
 		}};
 /* End XCConfigurationList section */
 	}};
-	rootObject = {i['root']} /* Project object */;
+	rootObject = {i['project']} /* Project object */;
 }}
 """
 
@@ -1462,7 +1460,7 @@ def cmd_pack(args: argparse.Namespace) -> int:
     if repo_scripts.is_dir():
         dest_scripts = project_root / "scripts"
         dest_scripts.mkdir(parents=True, exist_ok=True)
-        for name in ("build-apk.sh", "build-ipa.sh"):
+        for name in ("build-apk.sh", "build-ipa.sh", "download-gradle-wrapper.sh"):
             src = repo_scripts / name
             if src.is_file():
                 shutil.copy2(src, dest_scripts / name)
