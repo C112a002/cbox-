@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+dist/
+build/
+
+# Android / Gradle（本機編譯產物與 wrapper jar 不進版本控管）
+*.apk
+*.aab
+local.properties
+.gradle/
+**/build/
+**/gradle/wrapper/gradle-wrapper.jar
+*.keystore
+*.jks
+
+# iOS / Xcode
+*.ipa
+*.app
+*.xcarchive
+*.xcuserdata/
+DerivedData/
+build/
+*.mobileprovision
+
+# macOS / 編輯器
+.DS_Store
+.idea/
+.vscode/

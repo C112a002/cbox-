@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cbox Packager — 把 HTML 網站打包成 App</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>📦 Cbox Packager</h1>
+    <p class="intro">把 HTML 網站／網頁打包成未簽名的 APK / IPA 專案。<strong>所有處理都在你的瀏覽器本機完成，不會把檔案上傳到任何伺服器。</strong></p>
+
+    <div id="offlineNotice" class="notice" hidden>
+      目前為離線狀態：JSZip 需從 CDN 載入，無法使用時請改用本機 CLI
+     （<code>python3 packager.py pack …</code>），或連上網路後重新整理。
+    </div>
+
+    <form id="packForm">
+      <label>
+        App 名稱
+        <input id="appName" type="text" value="Hello Cbox" required>
+      </label>
+      <label>
+        Package ID
+        <input id="packageId" type="text" value="com.cbox.hello" required
+               pattern="[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+"
+               title="小寫字母開頭、以點分隔，例如 com.cbox.hello">
+      </label>
+      <label>
+        版本號
+        <input id="version" type="text" value="1.0.0" required pattern="\d+(\.\d+){0,2}">
+      </label>
+      <label>
+        版本代碼
+        <input id="versionCode" type="number" value="1" min="1" required>
+      </label>
+      <label>
+        起始頁
+        <input id="startPage" type="text" value="index.html" required>
+      </label>
+      <label>
+        畫面方向
+        <select id="orientation">
+          <option value="portrait" selected>直向</option>
+          <option value="landscape">橫向</option>
+          <option value="any">不限</option>
+        </select>
+      </label>
+      <label class="checkbox">
+        <input id="allowHttp" type="checkbox"> 允許 http（非 https）內容
+      </label>
+
+      <fieldset>
+        <legend>網站檔案</legend>
+        <p class="hint">選擇一個 .html 檔，或選擇整個網站資料夾（需含 index.html）。</p>
+        <label class="file-btn">
+          選擇 HTML 檔
+          <input id="fileInput" type="file" accept=".html,.htm">
+        </label>
+        <label class="file-btn">
+          選擇網站資料夾
+          <input id="folderInput" type="file" webkitdirectory>
+        </label>
+        <p id="fileStatus" class="status">尚未選擇檔案</p>
+        <ul id="fileList"></ul>
+      </fieldset>
+
+      <fieldset>
+        <legend>平台</legend>
+        <label class="checkbox"><input type="checkbox" id="platformAndroid" checked> Android</label>
+        <label class="checkbox"><input type="checkbox" id="platformIos" checked> iOS</label>
+      </fieldset>
+
+      <button id="downloadBtn" type="submit" disabled>下載專案 .zip</button>
+      <p id="formStatus" class="status" aria-live="polite"></p>
+    </form>
+
+    <section class="notes">
+      <h2>注意事項</h2>
+      <ul>
+        <li>這裡只產生<strong>專案原始碼</strong>（.zip），不會直接編出 APK / IPA；編譯請用 CLI 或 GitHub Actions。</li>
+        <li>產物為<strong>未簽名</strong>檔，不能直接上架 Google Play / App Store，需自行簽名。</li>
+        <li>專案範本與 CLI 版相同：Android 為 Gradle + Java + AndroidX WebView；iOS 為 Xcode + Swift + WKWebView。</li>
+        <li>若需匯入網址或 .zip，請使用 CLI：<code>python3 packager.py pack --input https://example.com …</code></li>
+      </ul>
+    </section>
+  </main>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

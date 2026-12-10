@@ -1,0 +1,1 @@
+{"allow_http":false,"input":"examples/hello","name":"Hello Cbox","orientation":"portrait","output":"dist","package_id":"com.cbox.hello","platform":"android,ios","start_page":"index.html","version":"1.0.0","version_code":1}
