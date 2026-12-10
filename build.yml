@@ -1,0 +1,85 @@
+# Cbox Packager — 建置未簽名 APK / IPA
+#
+# 觸發條件：push 到 main、或手動觸發（workflow_dispatch）。
+# 產物一律為「未簽名」檔，僅供測試與自行簽名後使用，
+# 不能直接上架 Google Play / App Store。
+name: Build unsigned APK and IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: "App 名稱"
+        required: false
+        default: "Hello Cbox"
+      package_id:
+        description: "Package ID"
+        required: false
+        default: "com.cbox.hello"
+
+jobs:
+  build-apk:
+    name: 建置未簽名 APK（Ubuntu）
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取出原始碼
+        uses: actions/checkout@v4
+
+      - name: 設定 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 設定 Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: 產生 Android 專案
+        run: |
+          python3 packager.py pack --input examples/hello \
+            --name "${{ inputs.app_name || 'Hello Cbox' }}" \
+            --package-id "${{ inputs.package_id || 'com.cbox.hello' }}" \
+            --version 1.0.0 --version-code 1 \
+            --platform android --output dist/ --no-build
+
+      - name: 編譯未簽名 APK
+        run: |
+          bash dist/Hello_Cbox/scripts/build-apk.sh dist/Hello_Cbox/android
+
+      - name: 上傳未簽名 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-unsigned
+          path: dist/Hello_Cbox/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+
+  build-ipa:
+    name: 建置未簽名 IPA（macOS）
+    runs-on: macos-latest
+    steps:
+      - name: 取出原始碼
+        uses: actions/checkout@v4
+
+      - name: 顯示 Xcode 版本
+        run: xcodebuild -version
+
+      - name: 產生 iOS 專案
+        run: |
+          python3 packager.py pack --input examples/hello \
+            --name "${{ inputs.app_name || 'Hello Cbox' }}" \
+            --package-id "${{ inputs.package_id || 'com.cbox.hello' }}" \
+            --version 1.0.0 --version-code 1 \
+            --platform ios --output dist/ --no-build
+
+      - name: 編譯未簽名 IPA
+        run: |
+          bash dist/Hello_Cbox/scripts/build-ipa.sh dist/Hello_Cbox/ios "Hello_Cbox"
+
+      - name: 上傳未簽名 IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-unsigned
+          path: dist/Hello_Cbox/ios/build/Hello_Cbox.ipa
+          if-no-files-found: error
