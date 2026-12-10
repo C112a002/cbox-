@@ -806,6 +806,86 @@ PBX_IDS = {
 }
 
 
+def build_xcscheme(*, product_name: str) -> str:
+    """產生共用 Scheme（xcshareddata/xcschemes/）。
+
+    沒有它，`xcodebuild archive -scheme <名稱>` 會立刻失敗，
+    因為專案裡根本沒有這個 scheme（CI 上約 5 秒就報錯）。
+    BlueprintIdentifier 必須與 project.pbxproj 的 PBXNativeTarget UUID 相同。
+    """
+    target_id = PBX_IDS["target"]
+    ref = (
+        f'<BuildableReference\n'
+        f'               BuildableIdentifier = "primary"\n'
+        f'               BlueprintIdentifier = "{target_id}"\n'
+        f'               BuildableName = "{product_name}.app"\n'
+        f'               BlueprintName = "{product_name}"\n'
+        f'               ReferencedContainer = "container:{product_name}.xcodeproj">\n'
+        f"            </BuildableReference>"
+    )
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<Scheme
+   LastUpgradeVersion = "1600"
+   version = "1.3">
+   <BuildAction
+      parallelizeBuildables = "YES"
+      buildImplicitDependencies = "YES">
+      <BuildActionEntries>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            {ref}
+         </BuildActionEntry>
+      </BuildActionEntries>
+   </BuildAction>
+   <TestAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      shouldUseLaunchSchemeArgsEnv = "YES">
+      <Testables>
+      </Testables>
+   </TestAction>
+   <LaunchAction
+      buildConfiguration = "Debug"
+      selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
+      selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
+      launchStyle = "0"
+      useCustomWorkingDirectory = "NO"
+      ignoresPersistentStateOnLaunch = "NO"
+      debugDocumentVersioning = "YES"
+      debugServiceExtension = "internal"
+      allowLocationSimulation = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         {ref}
+      </BuildableProductRunnable>
+   </LaunchAction>
+   <ProfileAction
+      buildConfiguration = "Release"
+      shouldUseLaunchSchemeArgsEnv = "YES"
+      savedToolIdentifier = ""
+      useCustomWorkingDirectory = "NO"
+      debugDocumentVersioning = "YES">
+      <BuildableProductRunnable
+         runnableDebuggingMode = "0">
+         {ref}
+      </BuildableProductRunnable>
+   </ProfileAction>
+   <AnalyzeAction
+      buildConfiguration = "Debug">
+   </AnalyzeAction>
+   <ArchiveAction
+      buildConfiguration = "Release"
+      revealArchiveInOrganizer = "YES">
+   </ArchiveAction>
+</Scheme>
+"""
+
+
 def build_pbxproj(*, app_name: str, product_name: str, bundle_id: str) -> str:
     """產生最小但完整的 project.pbxproj（UIKit + Swift，iOS 15.0+）。"""
     i = PBX_IDS
@@ -1151,6 +1231,15 @@ def generate_ios_project(
             app_name=app_name, product_name=product_name, bundle_id=package_id
         ),
         encoding="utf-8",
+    )
+
+    # 共用 Scheme：沒有它，xcodebuild -scheme 會立刻失敗（見 build_xcscheme）。
+    scheme_dir = (
+        ios_root / f"{product_name}.xcodeproj" / "xcshareddata" / "xcschemes"
+    )
+    scheme_dir.mkdir(parents=True, exist_ok=True)
+    (scheme_dir / f"{product_name}.xcscheme").write_text(
+        build_xcscheme(product_name=product_name), encoding="utf-8"
     )
     return ios_root
 

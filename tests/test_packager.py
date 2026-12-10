@@ -150,6 +150,14 @@ class TestIosProject(TempDirTestCase):
         pbx = (root / "Hello_Cbox.xcodeproj" / "project.pbxproj").read_text(encoding="utf-8")
         self.assertIn("com.cbox.hello", pbx)
         self.assertIn("ViewController.swift", pbx)
+        # 共用 Scheme：xcodebuild -scheme 需要它，否則 archive 會立刻失敗。
+        scheme = root / "Hello_Cbox.xcodeproj" / "xcshareddata" / "xcschemes" / "Hello_Cbox.xcscheme"
+        self.assertTrue(scheme.is_file())
+        scheme_text = scheme.read_text(encoding="utf-8")
+        self.assertIn(packager.PBX_IDS["target"], scheme_text)
+        self.assertIn("Hello_Cbox.app", scheme_text)
+        self.assertIn('<ArchiveAction', scheme_text)
+        self.assertIn('buildConfiguration = "Release"', scheme_text)
         self.assertTrue((app_dir / "AppDelegate.swift").is_file())
         self.assertTrue((app_dir / "SceneDelegate.swift").is_file())
         self.assertTrue((app_dir / "ViewController.swift").is_file())
